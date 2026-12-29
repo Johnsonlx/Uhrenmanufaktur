@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { an as tonFrei, abschalten, ausgang } from './ton.js';
 import { baue, blattbild, BLAETTER, ZAEHNE as Z, greif } from './modell.js';
 const $ = s => document.querySelector(s), klemme = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t, weich = t => t * t * (3 - 2 * t), TAU = Math.PI * 2;
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches, cv = $('#uhr');
@@ -18,9 +19,11 @@ $('#wahl').innerHTML = Object.entries(WAHL).map(([k, [t, l]]) => `<fieldset><leg
 const zeit = $('#zeit'); const uhrtext = () => { const t = new Date(); zeit.textContent = t.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }; uhrtext(); setInterval(uhrtext, 1000);
 
 /* ---------- Ton ---------- */
-let ac, tonAn = false, naechster = 0; const tick = (t, laut) => { const l = Math.ceil(ac.sampleRate * .03), b = ac.createBuffer(1, l, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < l; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (l * .09)); const q = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'bandpass'; f.frequency.value = laut ? 4300 : 5200; f.Q.value = 5; g.gain.value = laut ? 1.1 : .75; q.buffer = b; q.connect(f).connect(g).connect(ac.destination); q.start(t); };
-const planen = () => { if (!tonAn) return; while (naechster < ac.currentTime + .4) { tick(naechster, Math.round(naechster * 8) % 2); naechster += .125; } setTimeout(planen, 120); };
-$('#ton').onclick = e => { ac ??= new AudioContext(); ac.resume(); tonAn = !tonAn; e.target.setAttribute('aria-pressed', tonAn); e.target.textContent = tonAn ? 'Ticken ausschalten' : 'Ticken anhören'; if (tonAn) { naechster = ac.currentTime + .05; planen(); } };
+let tonAn = false, naechster = 0;
+/* Ein Schlag besteht aus drei kurzen Teilen: Auslösen, Antrieb und Fall des Ankers, dazu klingt das Gehäuse nach. */
+const tick = (t, tief) => { const { ac, aus } = ausgang(), sr = ac.sampleRate, l = Math.ceil(sr * .06), b = ac.createBuffer(1, l, sr), d = b.getChannelData(0), h = tief ? 2350 : 2900; for (const [ab, st] of [[0, .55], [.0045, .4], [.0105, 1]]) { const o = Math.floor(ab * sr); for (let i = 0; i + o < l; i++) { const z = i / sr; d[i + o] += st * ((Math.random() * 2 - 1) * Math.exp(-z * 1500) + .7 * Math.sin(z * 6.283 * h) * Math.exp(-z * 420) + .35 * Math.sin(z * 6.283 * h * 2.37) * Math.exp(-z * 700) + .3 * Math.sin(z * 6.283 * 910) * Math.exp(-z * 260)); } } const q = ac.createBufferSource(), g = ac.createGain(); g.gain.value = tief ? 1.12 : .9; q.buffer = b; q.connect(g).connect(aus); q.start(t); };
+const planen = () => { if (!tonAn) return; const { ac } = ausgang(); if (naechster < ac.currentTime) naechster = ac.currentTime + .03; while (naechster < ac.currentTime + .4) { tick(naechster, Math.round(naechster * 8) % 2); naechster += .125; } setTimeout(planen, 120); };
+$('#ton').onclick = async e => { const k = e.currentTarget; tonAn = !tonAn; k.setAttribute('aria-pressed', tonAn); k.textContent = tonAn ? 'Ticken ausschalten' : 'Ticken anhören'; if (!tonAn) return abschalten(); const frei = await tonFrei(); $('#tonhinweis').textContent = frei ? '' : 'Dein Browser gibt gerade keinen Ton frei. Tippe noch einmal, oder beende zuerst einen laufenden Anruf.'; naechster = 0; planen(); };
 
 /* ---------- Szene ---------- */
 let r; try { r = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: false }); } catch { document.documentElement.classList.add('ohne3d'); }
