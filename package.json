@@ -1,0 +1,19 @@
+{
+  "name": "uhrenmanufaktur",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node werkzeuge/bau.mjs"
+  },
+  "dependencies": {
+    "three": "0.188.0",
+    "@fontsource/tenor-sans": "6.0.0",
+    "@fontsource-variable/hanken-grotesk": "6.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
